@@ -12,16 +12,23 @@ const server = http.createServer(app);
 const PORT = process.env.PORT || 3000;
 
 // Centralized bomb state with methods
+// Stores last bomb plant metadata so we can complete the log on explosion
 const bomb = {
-    _at: null,
+    _data: null, // { a1: number, b1: number }
+    // For backward-compat with sockets: return b1 (server ts) if present
     get() {
-        return this._at;
+        return this._data ? this._data.b1 : null;
     },
-    set(ms) {
-        this._at = ms;
+    // Access full metadata
+    getMeta() {
+        return this._data;
+    },
+    // Set plant meta
+    set(a1, b1) {
+        this._data = { a1, b1 };
     },
     clear() {
-        this._at = null;
+        this._data = null;
     }
 };
 
