@@ -166,25 +166,26 @@ ${entries.length === 0 ? `<tr><td colspan="6" class="muted">No complete entries 
             console.warn('Warning: AUTH_TOKEN not set. /events endpoint is NOT authenticated.');
         }
 
-        // Log every received event payload into EVENTS_LOG as parsed JSON (array of events)
-        try {
-            let existing = [];
+        if (process.env.EVENT_LOG === 'true') {
             try {
-                const raw = fs.readFileSync(EVENTS_LOG, 'utf8');
-                if (raw && raw.trim().length > 0) {
-                    const parsed = JSON.parse(raw);
-                    if (Array.isArray(parsed)) existing = parsed;
+                let existing = [];
+                try {
+                    const raw = fs.readFileSync(EVENTS_LOG, 'utf8');
+                    if (raw && raw.trim().length > 0) {
+                        const parsed = JSON.parse(raw);
+                        if (Array.isArray(parsed)) existing = parsed;
+                    }
+                } catch (_e) {
+                    // If file doesn't exist or JSON is invalid, start fresh
+                    existing = [];
                 }
-            } catch (_e) {
-                // If file doesn't exist or JSON is invalid, start fresh
-                existing = [];
+                // Enrich with a server-side receipt timestamp for traceability
+                const entry = {__receivedAt: new Date().toISOString(), ...payload};
+                existing.push(entry);
+                fs.writeFileSync(EVENTS_LOG, JSON.stringify(existing, null, 2));
+            } catch (e) {
+                console.error('Failed to log event to EVENTS_LOG:', e);
             }
-            // Enrich with a server-side receipt timestamp for traceability
-            const entry = { __receivedAt: new Date().toISOString(), ...payload };
-            existing.push(entry);
-            fs.writeFileSync(EVENTS_LOG, JSON.stringify(existing, null, 2));
-        } catch (e) {
-            console.error('Failed to log event to EVENTS_LOG:', e);
         }
 
         try {
