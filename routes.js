@@ -2,6 +2,7 @@ const path = require('path');
 const fs = require('fs');
 
 const LOG_FILE = path.join(__dirname, 'explosion_time.log');
+const EVENTS_LOG = path.join(__dirname, 'events_log.json');
 
 // Simple detector utilities
 function isBombPlanted(payload) {
@@ -61,8 +62,8 @@ module.exports = function initRoutes(app, deps) {
             const b2 = Number(b2Str);
             const da = Number(daStr); // a2-a1 (game seconds)
             const db = Number(dbStr); // b2-b1 (ms)
-            if ([a1,b1,a2,b2,da,db].some(n => !Number.isFinite(n))) continue;
-            entries.push({ a1, b1, a2, b2, da, db });
+            if ([a1, b1, a2, b2, da, db].some(n => !Number.isFinite(n))) continue;
+            entries.push({a1, b1, a2, b2, da, db});
         }
 
         // Compute means
@@ -163,6 +164,27 @@ ${entries.length === 0 ? `<tr><td colspan="6" class="muted">No complete entries 
         } else if (!warnedNoAuth) {
             warnedNoAuth = true;
             console.warn('Warning: AUTH_TOKEN not set. /events endpoint is NOT authenticated.');
+        }
+
+        // Log every received event payload into EVENTS_LOG as parsed JSON (array of events)
+        try {
+            let existing = [];
+            try {
+                const raw = fs.readFileSync(EVENTS_LOG, 'utf8');
+                if (raw && raw.trim().length > 0) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) existing = parsed;
+                }
+            } catch (_e) {
+                // If file doesn't exist or JSON is invalid, start fresh
+                existing = [];
+            }
+            // Enrich with a server-side receipt timestamp for traceability
+            const entry = { __receivedAt: new Date().toISOString(), ...payload };
+            existing.push(entry);
+            fs.writeFileSync(EVENTS_LOG, JSON.stringify(existing, null, 2));
+        } catch (e) {
+            console.error('Failed to log event to EVENTS_LOG:', e);
         }
 
         try {
